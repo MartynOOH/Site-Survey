@@ -1,6 +1,6 @@
 // Caches the app and its two libraries so it opens and saves surveys with no signal.
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'mpn-survey-v1';
+const VERSION = 'mpn-survey-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',

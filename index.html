@@ -158,11 +158,12 @@
     <div class="card">
       <h2>Dropbox</h2>
       <div id="dbxAccount" class="hint">Not connected.</div>
+      <div id="dbxLastErr" class="hint" style="color:var(--bad)"></div>
       <div class="row" style="margin-top:10px">
         <button class="btn primary" id="btnConnect">Connect Dropbox</button>
         <button class="btn" id="btnDisconnect">Disconnect</button>
       </div>
-      <details style="margin-top:12px">
+      <details id="codeBox" style="margin-top:12px">
         <summary class="hint">Connect didn't return you to the app? Use a code instead.</summary>
         <button class="btn block" id="btnCodeStart" style="margin-top:8px">1. Open Dropbox and get a code</button>
         <label for="authCode">2. Paste the code here</label>
@@ -195,7 +196,7 @@
    only has to type their name and press "Connect Dropbox".
    ===================================================================== */
 const CONFIG = {
-  appKey: '9p0bjlo7lt739te',                       // Dropbox app key (not a secret: PKCE flow, no app secret used)
+  appKey: '',                       // Dropbox app key (not a secret: PKCE flow, no app secret used)
   folder: '/MPN Site Surveys',      // shared Dropbox folder, as shown at the top level of Dropbox
   excelName: 'Site_Survey_Log.xlsx' // log file inside that folder
 };
@@ -270,7 +271,8 @@ async function exchangeCode(code, withRedirect) {
   if (withRedirect) body.set('redirect_uri', REDIRECT_URI);
   const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error_description || j.error || 'Could not finish Dropbox sign-in');
+  if (!r.ok) { setS('lastAuthErr', 'Sign-in refused: ' + (j.error_description || j.error || r.status)); throw new Error(j.error_description || j.error || 'Could not finish Dropbox sign-in'); }
+  setS('lastAuthErr', '');
   saveTokens(j);
   localStorage.removeItem(K('pkce'));
   await afterConnect();
@@ -288,7 +290,7 @@ async function getToken(force) {
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: rt, client_id: getS('appKey') }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 400 || r.status === 401) { setS('refreshToken', ''); setS('accessToken', ''); renderStatus(); throw new AuthNeeded('Dropbox sign-in expired. Reconnect in Settings.'); }
+    if (r.status === 400 || r.status === 401) { setS('refreshToken', ''); setS('accessToken', ''); setS('lastAuthErr', 'Refresh refused: ' + (j.error_description || j.error || r.status)); renderStatus(); throw new AuthNeeded('Dropbox sign-in expired. Reconnect in Settings.'); }
     throw new Error(j.error_description || 'Token refresh failed');
   }
   saveTokens(j);
@@ -642,6 +644,7 @@ async function renderStatus() {
   const p = $('pillDbx');
   p.textContent = connected ? 'Dropbox ✓' : 'Dropbox: not connected';
   p.className = 'pill ' + (connected ? 'ok' : 'bad');
+  $('dbxLastErr').textContent = getS('lastAuthErr') ? 'Last problem: ' + getS('lastAuthErr') : '';
   $('dbxAccount').textContent = connected ? `Connected as ${getS('accountName') || ''} ${getS('accountEmail') ? '(' + getS('accountEmail') + ')' : ''}${getS('rootNs') ? ' · team space' : ''}` : 'Not connected.';
   let n = 0; try { n = (await qAll()).length; } catch {}
   const q = $('pillQueue');
@@ -671,7 +674,19 @@ $('btnSaveSettings').onclick = () => {
   loadSettings(); renderStatus(); toast('Settings saved');
 };
 $('setSurveyor').addEventListener('change', () => setS('surveyor', $('setSurveyor').value.trim()));
-$('btnConnect').onclick = async () => { setS('surveyor', $('setSurveyor').value.trim()); const u = await buildAuthUrl(true); if (u) location.href = u; };
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+$('btnConnect').onclick = async () => {
+  setS('surveyor', $('setSurveyor').value.trim());
+  if (isStandalone()) { // home-screen app: a redirect would finish sign-in in Safari, not in the app
+    const u = await buildAuthUrl(false); if (!u) return;
+    $('codeBox').open = true;
+    toast('In Dropbox: tap Allow, copy the code, tap Done, then paste it here.', 8000);
+    window.open(u, '_blank');
+    setTimeout(() => $('authCode').focus(), 600);
+    return;
+  }
+  const u = await buildAuthUrl(true); if (u) location.href = u;
+};
 $('btnCodeStart').onclick = async () => { const u = await buildAuthUrl(false); if (u) window.open(u, '_blank'); };
 $('btnCodeSubmit').onclick = async () => {
   const code = $('authCode').value.trim(); if (!code) return toast('Paste the code first');
