@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MPN Site Survey</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Site Survey">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f4f6; --card:#fff; --ink:#14171c; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#e4572e; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
+  .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pill{font-size:12px;padding:3px 9px;border-radius:999px;background:#2a2f37;color:#d1d5db;white-space:nowrap}
+  .pill.ok{background:#14532d;color:#bbf7d0}.pill.warn{background:#78350f;color:#fde68a}.pill.bad{background:#7f1d1d;color:#fecaca}
+  nav{display:flex;gap:4px}
+  nav button{background:transparent;color:#9ca3af;border:0;font-size:15px;padding:6px 10px;border-radius:8px}
+  nav button.active{background:#2a2f37;color:#fff}
+  main{padding:14px 14px calc(env(safe-area-inset-bottom) + 100px);max-width:640px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+  label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+  label:first-of-type{margin-top:0}
+  input[type=text],select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  textarea{min-height:110px;resize:vertical}
+  .hint{font-size:13px;color:var(--muted);margin-top:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 14px;background:#eef0f3;color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.dark{background:var(--ink);color:#fff}
+  .btn.block{width:100%}
+  .btn:disabled{opacity:.5}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .loc{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-variant-numeric:tabular-nums}
+  .loc div span{display:block;font-size:12px;color:var(--muted)}
+  .loc div b{font-size:16px}
+  .accbar{height:6px;border-radius:3px;background:var(--line);margin:10px 0 4px;overflow:hidden}
+  .accbar i{display:block;height:100%;width:0;background:var(--bad);transition:width .3s,background .3s}
+  .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .thumb{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#ddd}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:28px;padding:0}
+  .submitbar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:rgba(243,244,246,.95);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+  .submitbar .btn{max-width:612px;margin:0 auto;display:flex;padding:15px}
+  .queue-item{border-top:1px solid var(--line);padding:10px 0;font-size:14px}
+  .queue-item:first-child{border-top:0}
+  .queue-item .err{color:var(--bad);font-size:13px}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+  .toast.show{opacity:1}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;background:#f3f4f6;padding:8px;border-radius:8px}
+  .hidden{display:none!important}
+  a{color:var(--accent)}
+  .modal{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column}
+  .mapbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--ink)}
+  .seg{display:flex;background:#2a2f37;border-radius:10px;padding:3px}
+  .seg button{border:0;background:transparent;color:#cbd5e1;font:inherit;font-size:14px;padding:7px 12px;border-radius:8px}
+  .seg button.active{background:#fff;color:var(--ink)}
+  .mapwrap{position:relative;flex:1}
+  #map{position:absolute;inset:0}
+  .crosshair{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:500}
+  .crosshair:before,.crosshair:after{content:"";position:absolute;background:var(--accent);box-shadow:0 0 0 1px #fff}
+  .crosshair:before{left:21px;top:0;width:2px;height:44px}
+  .crosshair:after{top:21px;left:0;height:2px;width:44px}
+  .mapfoot{background:#fff;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px)}
+  .results{margin-top:6px}
+  .results .res{display:block;width:100%;text-align:left;background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:6px;font:inherit;color:var(--ink)}
+  .results .res .hint{display:block;margin-top:2px}
+  .results .sub{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:4px 0}
+  .picked{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff4f0;border:1px solid #f6c3b2;border-radius:10px;padding:10px 12px}
+  .picked .btn{flex:0 0 auto;padding:8px 12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>MPN Site Survey</h1>
+    <nav>
+      <button data-tab="capture" class="active">Capture</button>
+      <button data-tab="queue">Queue</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+  </div>
+  <div class="pills">
+    <span class="pill" id="pillDbx">Dropbox: …</span>
+    <span class="pill" id="pillQueue">Queue: 0</span>
+    <span class="pill" id="pillNet">Online</span>
+  </div>
+</header>
+
+<main>
+  <!-- CAPTURE -->
+  <section id="tab-capture">
+    <div class="card">
+      <h2>Site</h2>
+      <label for="siteSearch">Site *</label>
+      <div id="sitePicked" class="picked hidden">
+        <div><b id="pickedName"></b><div class="hint" id="pickedMeta"></div></div>
+        <button class="btn" id="btnChangeSite">Change</button>
+      </div>
+      <input type="text" id="siteSearch" autocomplete="off" placeholder="Search site ID, name or area">
+      <div id="siteResults" class="results"></div>
+      <div class="hint" id="siteListInfo"></div>
+      <label for="siteType">Format *</label>
+      <select id="siteType"></select>
+    </div>
+
+    <div class="card">
+      <h2>Location</h2>
+      <div class="loc">
+        <div><span>Latitude</span><b id="lat">–</b></div>
+        <div><span>Longitude</span><b id="lng">–</b></div>
+        <div><span>Accuracy</span><b id="acc">–</b></div>
+        <div><span>Altitude</span><b id="alt">–</b></div>
+      </div>
+      <div class="accbar"><i id="accbar"></i></div>
+      <div class="hint" id="locStatus">Waiting for GPS…</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="btnLocate">↻ Refresh GPS</button>
+        <button class="btn dark" id="btnPin">📍 Set on map</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <a class="btn" id="mapLink" target="_blank" rel="noopener" href="#" style="text-decoration:none">Open map</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Photos</h2>
+      <div class="row">
+        <button class="btn dark" id="btnCamera">📷 Take photo</button>
+        <button class="btn" id="btnLibrary">🖼 From library</button>
+      </div>
+      <input type="file" id="inCamera" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="inLibrary" accept="image/*" multiple class="hidden">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="hint" id="photoHint">No photos yet.</div>
+    </div>
+
+    <div class="card">
+      <h2>Description</h2>
+      <textarea id="description" placeholder="Condition, visibility, obstructions, power, access, nearby landmarks…"></textarea>
+    </div>
+  </section>
+
+  <!-- QUEUE -->
+  <section id="tab-queue" class="hidden">
+    <div class="card">
+      <h2>Waiting to upload</h2>
+      <div id="queueList"><div class="hint">Nothing waiting. Every survey has been uploaded.</div></div>
+      <button class="btn block" id="btnRetry" style="margin-top:10px">Retry upload now</button>
+    </div>
+    <div class="card">
+      <h2>Sent from this phone</h2>
+      <div id="sentList"><div class="hint">None yet.</div></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h2>You</h2>
+      <label for="setSurveyor">Your name (goes in the log and photo metadata)</label>
+      <input type="text" id="setSurveyor" autocomplete="name">
+    </div>
+    <div class="card">
+      <h2>Dropbox</h2>
+      <div id="dbxAccount" class="hint">Not connected.</div>
+      <div id="dbxLastErr" class="hint" style="color:var(--bad)"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="btnConnect">Connect Dropbox</button>
+        <button class="btn" id="btnDisconnect">Disconnect</button>
+      </div>
+      <details id="codeBox" style="margin-top:12px">
+        <summary class="hint">Connect didn't return you to the app? Use a code instead.</summary>
+        <button class="btn block" id="btnCodeStart" style="margin-top:8px">1. Open Dropbox and get a code</button>
+        <label for="authCode">2. Paste the code here</label>
+        <input type="text" id="authCode" autocomplete="off">
+        <button class="btn dark block" id="btnCodeSubmit" style="margin-top:8px">3. Connect with code</button>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Destination (set by your admin)</h2>
+      <label for="setAppKey">Dropbox app key</label>
+      <input type="text" id="setAppKey" autocomplete="off" spellcheck="false">
+      <label for="setFolder">Dropbox folder</label>
+      <input type="text" id="setFolder" autocomplete="off" spellcheck="false">
+      <label for="setExcel">Excel log file name</label>
+      <input type="text" id="setExcel" autocomplete="off" spellcheck="false">
+      <label for="setSiteList">Site list file name</label>
+      <input type="text" id="setSiteList" autocomplete="off" spellcheck="false">
+      <div class="hint" id="siteListStatus"></div>
+      <button class="btn block" id="btnRefreshList" style="margin-top:8px">Reload site list from Dropbox</button>
+      <div class="hint">Photos go to <b>&lt;folder&gt;/Photos/</b>. The log is <b>&lt;folder&gt;/&lt;Excel file&gt;</b>.</div>
+      <label>Redirect URI to register in the Dropbox app console</label>
+      <div class="mono" id="redirectUri"></div>
+      <button class="btn block" id="btnSaveSettings" style="margin-top:12px">Save settings</button>
+    </div>
+  </section>
+</main>
+
+<div class="submitbar" id="submitbar"><button class="btn primary block" id="btnSubmit">Save survey</button></div>
+<div class="toast" id="toast"></div>
+
+<div id="mapModal" class="modal hidden">
+  <div class="mapbar">
+    <button class="btn" id="btnMapCancel">Cancel</button>
+    <div class="seg"><button id="lyrSat" class="active">Satellite</button><button id="lyrStreet">Map</button></div>
+    <button class="btn" id="btnMapMe">◎ Me</button>
+  </div>
+  <div class="mapwrap"><div id="map"></div><div class="crosshair"></div></div>
+  <div class="mapfoot">
+    <div class="hint" id="mapHelp">Move the map until the crosshair is exactly on the site, then tap Use this point.</div>
+    <div class="mono" id="mapInfo" style="margin:8px 0"></div>
+    <button class="btn primary block" id="btnMapUse">Use this point</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   CONFIG: your admin fills these in once before publishing, so the team
+   only has to type their name and press "Connect Dropbox".
+   ===================================================================== */
+const CONFIG = {
+  appKey: '9p0bjlo7lt739te',                       // Dropbox app key (not a secret: PKCE flow, no app secret used)
+  folder: '/MPN Site Surveys',      // shared Dropbox folder, as shown at the top level of Dropbox
+  excelName: 'Site_Survey_Log.xlsx', // log file inside that folder
+  siteListName: 'Site_List.xlsx',    // master list of sites and formats, inside that folder
+  requireListedSite: false           // true = surveyors can only pick sites from the list
+};
+
+const SCOPES = 'account_info.read files.metadata.read files.content.read files.content.write';
+const REDIRECT_URI = location.origin + location.pathname;
+const HEADERS = ['Survey ID','Date','Time','Surveyor','Site ID','Site name','Area','Format','In site list',
+  'Distance to listed position (m)','Latitude','Longitude','Location method','GPS accuracy (m)','Altitude (m)',
+  'Phone latitude','Phone longitude','Pin distance from phone (m)','Map link','Description',
+  'Photo count','Photo files','Dropbox folder','Submitted (UTC)'];
+const COL_WIDTHS = { 'Survey ID':22,'Date':11,'Time':9,'Surveyor':18,'Site ID':14,'Site name':30,'Area':18,'Format':22,
+  'In site list':9,'Distance to listed position (m)':12,'Latitude':12,'Longitude':12,'GPS accuracy (m)':10,'Altitude (m)':10,
+  'Map link':40,'Location method':11,'Phone latitude':12,'Phone longitude':12,'Pin distance from phone (m)':12,'Description':60,'Photo count':8,'Photo files':60,'Dropbox folder':50,'Submitted (UTC)':20 };
+const DEFAULT_FORMATS = ['Static OOH','Digital OOH','Hoarding / building wrap','Community sign (DHCM)','Indoor / venue','Other'];
+
+/* ---------------- small helpers ---------------- */
+const $ = id => document.getElementById(id);
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const K = k => 'mpnsurvey.' + k;
+function getS(k) { const v = localStorage.getItem(K(k)); return v !== null ? v : (CONFIG[k] ?? ''); }
+function setS(k, v) { if (v === null || v === undefined || v === '') localStorage.removeItem(K(k)); else localStorage.setItem(K(k), v); }
+let toastTimer;
+function toast(msg, ms = 3200) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms); }
+function slug(s) { return (s || 'site').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 40) || 'site'; }
+function folderRoot() { let f = (getS('folder') || '/').trim(); if (!f.startsWith('/')) f = '/' + f; return f.replace(/\/+$/, ''); }
+function fmtCoord(v, pos, neg) { return Math.abs(v).toFixed(6) + (v >= 0 ? pos : neg); }
+function localParts(d) {
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+           time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+           stamp: `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}` };
+}
+
+/* ---------------- tabs ---------------- */
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  ['capture', 'queue', 'settings'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  $('submitbar').classList.toggle('hidden', name !== 'capture');
+  if (name === 'queue') renderQueue();
+}
+
+/* =====================================================================
+   DROPBOX: OAuth 2 PKCE (no server, no app secret) + API calls
+   ===================================================================== */
+class DbxError extends Error {
+  constructor(status, body) {
+    super((body && (body.error_summary || body.error_description || body.error)) || ('Dropbox error ' + status));
+    this.status = status; this.body = body;
+    this.summary = (body && body.error_summary) || '';
+  }
+  get notFound() { return this.status === 409 && /not_found/.test(this.summary); }
+  get conflict() { return this.status === 409 && /conflict/.test(this.summary); }
+}
+class AuthNeeded extends Error {}
+
+function b64url(buf) {
+  let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function buildAuthUrl(withRedirect) {
+  const key = getS('appKey');
+  if (!key) { toast('Add the Dropbox app key in Settings first'); showTab('settings'); return null; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  localStorage.setItem(K('pkce'), JSON.stringify({ verifier, state }));
+  const p = new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge,
+    code_challenge_method: 'S256', token_access_type: 'offline', scope: SCOPES });
+  if (withRedirect) { p.set('redirect_uri', REDIRECT_URI); p.set('state', state); }
+  return 'https://www.dropbox.com/oauth2/authorize?' + p.toString();
+}
+async function exchangeCode(code, withRedirect) {
+  const { verifier } = JSON.parse(localStorage.getItem(K('pkce')) || '{}');
+  if (!verifier) throw new Error('Sign-in expired. Press Connect again.');
+  const body = new URLSearchParams({ code: code.trim(), grant_type: 'authorization_code', client_id: getS('appKey'), code_verifier: verifier });
+  if (withRedirect) body.set('redirect_uri', REDIRECT_URI);
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { setS('lastAuthErr', 'Sign-in refused: ' + (j.error_description || j.error || r.status)); throw new Error(j.error_description || j.error || 'Could not finish Dropbox sign-in'); }
+  setS('lastAuthErr', '');
+  saveTokens(j);
+  localStorage.removeItem(K('pkce'));
+  await afterConnect();
+}
+function saveTokens(j) {
+  setS('accessToken', j.access_token);
+  setS('tokenExpiry', String(Date.now() + ((j.expires_in || 14400) - 120) * 1000));
+  if (j.refresh_token) setS('refreshToken', j.refresh_token);
+}
+async function getToken(force) {
+  if (!force && getS('accessToken') && Date.now() < Number(getS('tokenExpiry'))) return getS('accessToken');
+  const rt = getS('refreshToken');
+  if (!rt) throw new AuthNeeded('Not connected to Dropbox');
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST',
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: rt, client_id: getS('appKey') }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 400 || r.status === 401) { setS('refreshToken', ''); setS('accessToken', ''); setS('lastAuthErr', 'Refresh refused: ' + (j.error_description || j.error || r.status)); renderStatus(); throw new AuthNeeded('Dropbox sign-in expired. Reconnect in Settings.'); }
+    throw new Error(j.error_description || 'Token refresh failed');
+  }
+  saveTokens(j);
+  return j.access_token;
+}
+function authHeaders(token) {
+  const h = { Authorization: 'Bearer ' + token };
+  const ns = getS('rootNs'); // Dropbox team accounts: make paths relative to the team space
+  if (ns) h['Dropbox-API-Path-Root'] = JSON.stringify({ '.tag': 'root', root: ns });
+  return h;
+}
+// Dropbox-API-Arg header must be ASCII: escape anything else
+function apiArg(o) { return JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + pad(c.charCodeAt(0).toString(16), 4)); }
+
+async function dbxFetch(url, opts, retried) {
+  const token = await getToken(retried);
+  opts.headers = Object.assign({}, opts.headers || {}, authHeaders(token));
+  const r = await fetch(url, opts);
+  if (r.status === 401 && !retried) return dbxFetch(url, opts, true);
+  if (r.status === 429 || r.status >= 500) {
+    const wait = Number(r.headers.get('Retry-After') || 2) * 1000;
+    if (!opts._tries || opts._tries < 3) { opts._tries = (opts._tries || 0) + 1; await sleep(wait); return dbxFetch(url, opts, retried); }
+  }
+  if (!r.ok) { const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = { error: t }; } throw new DbxError(r.status, j); }
+  return r;
+}
+async function rpc(endpoint, args) {
+  const r = await dbxFetch('https://api.dropboxapi.com/2/' + endpoint, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args === undefined ? null : args) });
+  return r.json();
+}
+async function dbxUpload(path, blob, mode, autorename) {
+  const r = await dbxFetch('https://content.dropboxapi.com/2/files/upload', { method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream',
+               'Dropbox-API-Arg': apiArg({ path, mode, autorename: !!autorename, mute: true, strict_conflict: false }) },
+    body: blob });
+  return r.json();
+}
+async function dbxDownload(path) {
+  const r = await dbxFetch('https://content.dropboxapi.com/2/files/download', { method: 'POST',
+    headers: { 'Dropbox-API-Arg': apiArg({ path }) } });
+  return r.arrayBuffer();
+}
+async function afterConnect() {
+  const acct = await rpc('users/get_current_account');
+  setS('accountName', acct.name && acct.name.display_name);
+  setS('accountEmail', acct.email);
+  const ri = acct.root_info || {};
+  setS('rootNs', (ri.root_namespace_id && ri.root_namespace_id !== ri.home_namespace_id) ? ri.root_namespace_id : '');
+  renderStatus();
+  toast('Dropbox connected');
+  // check the shared folder is reachable
+  try { await rpc('files/get_metadata', { path: folderRoot() }); }
+  catch (e) { if (e.notFound) toast('Connected, but folder "' + folderRoot() + '" was not found in this Dropbox. Check it is shared with you.', 7000); }
+  processQueue(); refreshSiteList(true);
+}
+
+/* =====================================================================
+   SITE LIST: Site_List.xlsx in the Dropbox folder, cached for offline use
+   ===================================================================== */
+let siteList = { sites: [], formats: [], rev: null, updated: null };
+let pickedSite = null;
+const norm = v => String(v ?? '').trim();
+function col(row, names) {
+  for (const k of Object.keys(row)) if (names.includes(k.toLowerCase().replace(/[^a-z]/g, ''))) return row[k];
+  return '';
+}
+function parseSiteList(buf) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  const sName = wb.SheetNames.find(n => /^sites?$/i.test(n.trim())) || wb.SheetNames[0];
+  const sites = [];
+  for (const r of XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: '' })) {
+    const id = norm(col(r, ['siteid', 'id', 'code', 'sitecode', 'assetid']));
+    const name = norm(col(r, ['sitename', 'name', 'location', 'site']));
+    if (!id && !name) continue;
+    const lat = parseFloat(col(r, ['latitude', 'lat'])), lng = parseFloat(col(r, ['longitude', 'lng', 'lon', 'long']));
+    sites.push({ id, name, area: norm(col(r, ['area', 'community', 'zone', 'district'])),
+      format: norm(col(r, ['format', 'type', 'mediatype', 'sitetype'])),
+      lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null });
+  }
+  let formats = [];
+  const fName = wb.SheetNames.find(n => /^formats?$/i.test(n.trim()));
+  if (fName) formats = XLSX.utils.sheet_to_json(wb.Sheets[fName], { header: 1, defval: '' }).slice(1).map(r => norm(r[0])).filter(Boolean);
+  sites.forEach(x => { if (x.format && !formats.includes(x.format)) formats.push(x.format); });
+  return { sites, formats };
+}
+function loadCachedList() {
+  try { const j = JSON.parse(localStorage.getItem(K('siteList')) || 'null'); if (j && j.sites) siteList = j; } catch {}
+  renderFormats(); renderSiteInfo();
+}
+async function refreshSiteList(manual) {
+  if (!getS('refreshToken') || !navigator.onLine || !window.XLSX) { if (manual) toast('Connect Dropbox and go online to load the site list'); return; }
+  const path = `${folderRoot()}/${getS('siteListName') || 'Site_List.xlsx'}`;
+  try {
+    const meta = await rpc('files/get_metadata', { path });
+    if (!manual && meta.rev === siteList.rev) return;
+    siteList = Object.assign(parseSiteList(await dbxDownload(path)), { rev: meta.rev, updated: Date.now() });
+    localStorage.setItem(K('siteList'), JSON.stringify(siteList));
+    renderFormats(); renderSiteInfo(); renderResults();
+    if (manual || !siteList.sites.length) toast(`Site list loaded: ${siteList.sites.length} sites, ${siteList.formats.length} formats`);
+  } catch (e) {
+    if (e instanceof DbxError && e.notFound) {
+      siteList = { sites: [], formats: [], rev: null, updated: null }; localStorage.removeItem(K('siteList'));
+      renderFormats(); renderSiteInfo(); renderResults();
+      if (manual) toast('No site list found at ' + path, 6000);
+    } else if (manual) toast('Could not load the site list: ' + e.message, 6000);
+  }
+}
+function renderFormats() {
+  const sel = $('siteType'), cur = sel.value;
+  const list = siteList.formats.length ? siteList.formats : DEFAULT_FORMATS;
+  sel.innerHTML = '<option value="">Choose format…</option>';
+  list.forEach(f => { const o = document.createElement('option'); o.textContent = f; sel.appendChild(o); });
+  if (list.includes(cur)) sel.value = cur;
+}
+function renderSiteInfo() {
+  const n = siteList.sites.length;
+  const when = siteList.updated ? new Date(siteList.updated).toLocaleString() : '';
+  $('siteListStatus').textContent = n ? `${n} sites and ${siteList.formats.length} formats loaded (${when}).` : 'No site list loaded. Surveyors type site names freely.';
+  if (!pickedSite) $('siteListInfo').textContent = n ? (best ? 'Nearest sites are shown first. Type to search.' : 'Type to search the site list.') : '';
+}
+function haversine(a, b, c, d) {
+  const R = 6371000, t = x => x * Math.PI / 180, dLat = t(c - a), dLng = t(d - b);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+let pin = null; // { lat, lng, at } set on the map when the site can't be reached
+const sitePos = () => pin || best;
+const siteDist = x => { const p = sitePos(); return (p && x.lat != null) ? haversine(p.lat, p.lng, x.lat, x.lng) : null; };
+const fmtDist = m => m == null ? '' : m < 1000 ? Math.round(m) + ' m away' : (m / 1000).toFixed(1) + ' km away';
+const siteLabel = x => [x.id, x.name].filter(Boolean).join(' · ');
+function renderResults() {
+  const box = $('siteResults'); box.innerHTML = '';
+  if (pickedSite || !siteList.sites.length) return;
+  const q = $('siteSearch').value.trim().toLowerCase();
+  if (!q && !sitePos()) return;
+  let list = siteList.sites.map(x => ({ x, d: siteDist(x) }));
+  if (q) list = list.filter(({ x }) => `${x.id} ${x.name} ${x.area} ${x.format}`.toLowerCase().includes(q));
+  else list = list.filter(({ d }) => d != null);
+  list.sort((a, b) => (a.d ?? 1e12) - (b.d ?? 1e12));
+  if (!list.length) {
+    if (q) box.innerHTML = `<div class="hint" style="padding:6px 0">No match in the site list. ${CONFIG.requireListedSite ? 'Ask your admin to add it.' : 'You can still save it as a new site.'}</div>`;
+    return;
+  }
+  if (!q) box.insertAdjacentHTML('beforeend', '<div class="sub">Nearest sites</div>');
+  list.slice(0, q ? 8 : 5).forEach(({ x, d }) => {
+    const el = document.createElement('button'); el.className = 'res'; el.type = 'button';
+    el.innerHTML = '<b></b><span class="hint"></span>';
+    el.querySelector('b').textContent = siteLabel(x);
+    el.querySelector('.hint').textContent = [x.area, x.format, fmtDist(d)].filter(Boolean).join(' · ');
+    el.onclick = () => pickSite(x);
+    box.appendChild(el);
+  });
+}
+function pickSite(x) {
+  pickedSite = x;
+  if (x.format) {
+    if (![...$('siteType').options].some(o => o.value === x.format)) { const o = document.createElement('option'); o.textContent = x.format; $('siteType').appendChild(o); }
+    $('siteType').value = x.format;
+  }
+  renderPicked();
+}
+function renderPicked() {
+  $('sitePicked').classList.toggle('hidden', !pickedSite);
+  $('siteSearch').classList.toggle('hidden', !!pickedSite);
+  if (pickedSite) {
+    $('pickedName').textContent = siteLabel(pickedSite);
+    $('pickedMeta').textContent = [pickedSite.area, pickedSite.format, fmtDist(siteDist(pickedSite))].filter(Boolean).join(' · ');
+    $('siteListInfo').textContent = '';
+    $('siteResults').innerHTML = '';
+  } else { renderSiteInfo(); renderResults(); }
+}
+function clearSite() { pickedSite = null; $('siteSearch').value = ''; renderPicked(); }
+$('btnChangeSite').onclick = () => { clearSite(); $('siteSearch').focus(); };
+$('siteSearch').addEventListener('input', renderResults);
+
+/* =====================================================================
+   LOCATION: keep the best fix for up to 30 s
+   ===================================================================== */
+let best = null, watchId = null, watchTimer = null;
+function startLocate() {
+  if (!('geolocation' in navigator)) { $('locStatus').textContent = 'This browser has no GPS access.'; return; }
+  stopLocate(); best = null; renderLoc();
+  $('locStatus').textContent = 'Getting GPS fix… stand still with a clear view of the sky.';
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const c = pos.coords;
+    if (!best || c.accuracy <= best.accuracy) {
+      best = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, altitude: c.altitude, at: pos.timestamp };
+      renderLoc();
+    }
+    if (c.accuracy <= 8) stopLocate('Good fix.');
+  }, err => {
+    $('locStatus').textContent = err.code === 1
+      ? 'Location permission denied. Allow location for this site in your phone settings.'
+      : 'GPS error: ' + err.message;
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  watchTimer = setTimeout(() => stopLocate(best ? 'Best fix in 30 s.' : 'No fix yet. Try outside, then Refresh.'), 30000);
+}
+function stopLocate(msg) {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; clearTimeout(watchTimer);
+  if (msg && !pin) $('locStatus').textContent = msg + (best ? ` (${new Date(best.at).toLocaleTimeString()})` : '');
+  if (pin) renderLoc();
+}
+function renderLoc() {
+  const pos = sitePos();
+  $('btnPin').textContent = pin ? '✕ Use GPS instead' : '📍 Set on map';
+  if (!pos) {
+    ['lat', 'lng', 'acc', 'alt'].forEach(i => $(i).textContent = '–'); $('accbar').style.width = '0'; $('mapLink').removeAttribute('href');
+  } else {
+    $('lat').textContent = pos.lat.toFixed(6);
+    $('lng').textContent = pos.lng.toFixed(6);
+    $('mapLink').href = mapUrl(pos.lat, pos.lng);
+    if (pin) {
+      $('acc').textContent = 'Map pin';
+      $('alt').textContent = '–';
+      $('accbar').style.width = '100%'; $('accbar').style.background = '#2563eb';
+      const d = best ? haversine(best.lat, best.lng, pin.lat, pin.lng) : null;
+      $('locStatus').textContent = '📍 Site position set on the map' + (d != null ? ` · ${Math.round(d)} m from your phone (±${Math.round(best.accuracy)} m)` : ' · no phone GPS to check against');
+    } else {
+      $('acc').textContent = '±' + Math.round(best.accuracy) + ' m';
+      $('alt').textContent = best.altitude == null ? 'n/a' : Math.round(best.altitude) + ' m';
+      const q = Math.max(0, Math.min(1, 1 - (best.accuracy - 5) / 95));
+      $('accbar').style.width = (q * 100) + '%';
+      $('accbar').style.background = best.accuracy <= 15 ? 'var(--ok)' : best.accuracy <= 40 ? 'var(--warn)' : 'var(--bad)';
+      if (watchId !== null) $('locStatus').textContent = `Improving… ±${Math.round(best.accuracy)} m`;
+    }
+  }
+  if (pickedSite) renderPicked(); else { renderSiteInfo(); renderResults(); }
+}
+
+/* ---------- manual pin on a satellite map (site out of reach) ---------- */
+const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+let leafletP = null, map = null, satLayer, streetLayer, meLayer = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return leafletP || (leafletP = new Promise((res, rej) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = LEAFLET_CSS; document.head.appendChild(c);
+    const sc = document.createElement('script'); sc.src = LEAFLET_JS; sc.onload = res;
+    sc.onerror = () => { leafletP = null; rej(new Error('The map needs mobile signal to load.')); };
+    document.head.appendChild(sc);
+  }));
+}
+async function openMap() {
+  try { await loadLeaflet(); } catch (e) { toast(e.message, 5000); return; }
+  $('mapModal').classList.remove('hidden');
+  const listed = pickedSite && pickedSite.lat != null ? { lat: pickedSite.lat, lng: pickedSite.lng } : null;
+  const start = pin || best || listed || { lat: 25.2048, lng: 55.2708 };
+  const zoom = (pin || best || listed) ? 19 : 11;
+  if (!map) {
+    map = L.map('map', { maxZoom: 21, zoomControl: true });
+    satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 21, maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
+    streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 21, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' });
+    satLayer.addTo(map);
+    map.on('move', updateMapInfo);
+  }
+  map.setView([start.lat, start.lng], zoom);
+  setTimeout(() => map.invalidateSize(), 60);
+  drawMe(); updateMapInfo();
+}
+function drawMe() {
+  if (!map) return;
+  if (meLayer) { meLayer.remove(); meLayer = null; }
+  if (!best) return;
+  meLayer = L.layerGroup([
+    L.circle([best.lat, best.lng], { radius: best.accuracy, color: '#2563eb', weight: 1, fillOpacity: 0.12 }),
+    L.circleMarker([best.lat, best.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 })
+  ]).addTo(map);
+}
+function updateMapInfo() {
+  if (!map) return;
+  const c = map.getCenter();
+  const d = best ? haversine(best.lat, best.lng, c.lat, c.lng) : null;
+  $('mapInfo').textContent = `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}` + (d != null ? `  ·  ${Math.round(d)} m from you` : '  ·  no phone GPS');
+}
+function closeMap() { $('mapModal').classList.add('hidden'); }
+$('btnPin').onclick = () => { if (pin) { pin = null; renderLoc(); toast('Using phone GPS again'); } else openMap(); };
+$('btnMapCancel').onclick = closeMap;
+$('btnMapMe').onclick = () => { if (best && map) map.setView([best.lat, best.lng], Math.max(map.getZoom(), 18)); else toast('No phone GPS yet'); };
+$('lyrSat').onclick = () => { if (!map) return; streetLayer.remove(); satLayer.addTo(map); $('lyrSat').classList.add('active'); $('lyrStreet').classList.remove('active'); };
+$('lyrStreet').onclick = () => { if (!map) return; satLayer.remove(); streetLayer.addTo(map); $('lyrStreet').classList.add('active'); $('lyrSat').classList.remove('active'); };
+$('btnMapUse').onclick = () => {
+  const c = map.getCenter();
+  pin = { lat: c.lat, lng: c.lng, at: Date.now() };
+  closeMap(); renderLoc(); toast('Site position set from the map');
+};
+const mapUrl = (lat, lng) => `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+$('btnLocate').onclick = startLocate;
+
+/* =====================================================================
+   PHOTOS
+   ===================================================================== */
+let photos = []; // { file, url }
+$('btnCamera').onclick = () => $('inCamera').click();
+$('btnLibrary').onclick = () => $('inLibrary').click();
+[$('inCamera'), $('inLibrary')].forEach(inp => inp.addEventListener('change', () => {
+  for (const f of inp.files) photos.push({ file: f, url: URL.createObjectURL(f), takenAt: Date.now() });
+  inp.value = ''; renderThumbs();
+  if (!best && watchId === null) startLocate();
+}));
+function renderThumbs() {
+  $('thumbs').innerHTML = '';
+  photos.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    d.innerHTML = `<img src="${p.url}" alt=""><button aria-label="Remove">×</button>`;
+    d.querySelector('button').onclick = () => { URL.revokeObjectURL(p.url); photos.splice(i, 1); renderThumbs(); };
+    $('thumbs').appendChild(d);
+  });
+  $('photoHint').textContent = photos.length ? `${photos.length} photo${photos.length > 1 ? 's' : ''} attached. Add as many as you need.` : 'No photos yet. You can add several.';
+  $('btnCamera').textContent = photos.length ? '📷 Take another' : '📷 Take photo';
+}
+
+/* ---------- EXIF: write GPS + description into each JPEG ---------- */
+const readDataURL = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+function dataURLtoBlob(d) { const b = atob(d.split(',')[1]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
+function toDMS(deg) { const d = Math.floor(deg); const mf = (deg - d) * 60; const m = Math.floor(mf); const s = Math.round((mf - m) * 60 * 10000); return [[d, 1], [m, 1], [s, 10000]]; }
+const ascii = s => String(s || '').replace(/[^\x20-\x7e]/g, '?').slice(0, 1500);
+function isJpeg(file) { return file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name || ''); }
+
+async function withExif(blob, rec) {
+  if (!window.piexif) return blob;
+  const dataUrl = await readDataURL(blob);
+  let loaded = null;
+  try { loaded = piexif.load(dataUrl); } catch { /* no EXIF */ }
+  const build = base => {
+    const ex = base ? { '0th': base['0th'] || {}, Exif: base.Exif || {}, GPS: {}, '1st': {}, thumbnail: null }
+                    : { '0th': {}, Exif: {}, GPS: {}, '1st': {}, thumbnail: null };
+    const G = piexif.GPSIFD, I = piexif.ImageIFD, E = piexif.ExifIFD;
+    // EXIF = where the camera was (phone GPS); the site position (GPS or map pin) is in the log, JSON and file name
+    const pinned = rec.locMethod === 'Map pin';
+    const eLat = rec.locMethod ? rec.phoneLat : rec.lat, eLng = rec.locMethod ? rec.phoneLng : rec.lng;
+    const eAlt = rec.locMethod ? rec.phoneAlt : rec.altitude;
+    if (eLat != null) {
+      ex.GPS[G.GPSVersionID] = [2, 3, 0, 0];
+      ex.GPS[G.GPSLatitudeRef] = eLat >= 0 ? 'N' : 'S'; ex.GPS[G.GPSLatitude] = toDMS(Math.abs(eLat));
+      ex.GPS[G.GPSLongitudeRef] = eLng >= 0 ? 'E' : 'W'; ex.GPS[G.GPSLongitude] = toDMS(Math.abs(eLng));
+      if (eAlt != null) { ex.GPS[G.GPSAltitudeRef] = eAlt < 0 ? 1 : 0; ex.GPS[G.GPSAltitude] = [Math.round(Math.abs(eAlt) * 100), 100]; }
+      const g = new Date((rec.locMethod ? rec.phoneAt : rec.locAt) || rec.createdAt);
+      ex.GPS[G.GPSDateStamp] = `${g.getUTCFullYear()}:${pad(g.getUTCMonth() + 1)}:${pad(g.getUTCDate())}`;
+      ex.GPS[G.GPSTimeStamp] = [[g.getUTCHours(), 1], [g.getUTCMinutes(), 1], [g.getUTCSeconds(), 1]];
+    }
+    ex['0th'][I.ImageDescription] = ascii([rec.siteId, rec.siteName, rec.area, rec.siteType, pinned ? `Site position (map pin) ${rec.lat.toFixed(6)},${rec.lng.toFixed(6)}` : '', rec.description].filter(Boolean).join(' | '));
+    ex['0th'][I.Artist] = ascii(rec.surveyor);
+    ex['0th'][I.Software] = 'MPN Site Survey';
+    if (!ex.Exif[E.DateTimeOriginal]) {
+      const d = new Date(rec.createdAt);
+      ex.Exif[E.DateTimeOriginal] = `${d.getFullYear()}:${pad(d.getMonth() + 1)}:${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    return ex;
+  };
+  let bytes;
+  try { bytes = piexif.dump(build(loaded)); }
+  catch {
+    // camera EXIF that piexif can't re-encode: keep orientation only
+    const minimal = build(null);
+    const o = loaded && loaded['0th'] && loaded['0th'][piexif.ImageIFD.Orientation];
+    if (o) minimal['0th'][piexif.ImageIFD.Orientation] = o;
+    bytes = piexif.dump(minimal);
+  }
+  return dataURLtoBlob(piexif.insert(bytes, dataUrl));
+}
+
+/* =====================================================================
+   OFFLINE QUEUE (IndexedDB): every survey is saved on the phone first
+   ===================================================================== */
+let dbp;
+function db() {
+  return dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('mpn-site-survey', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('queue', { keyPath: 'id' }); r.result.createObjectStore('sent', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function store(name, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => { const tx = d.transaction(name, mode); const out = fn(tx.objectStore(name)); tx.oncomplete = () => res(out && out.result); tx.onerror = () => rej(tx.error); });
+}
+const qPut = rec => store('queue', 'readwrite', s => s.put(rec));
+const qDel = id => store('queue', 'readwrite', s => s.delete(id));
+const qAll = () => store('queue', 'readonly', s => s.getAll());
+const sentPut = rec => store('sent', 'readwrite', s => s.put(rec));
+const sentAll = () => store('sent', 'readonly', s => s.getAll());
+
+/* ---------------- save survey ---------------- */
+$('btnSubmit').onclick = async () => {
+  const typed = $('siteSearch').value.trim();
+  const description = $('description').value.trim();
+  const surveyor = getS('surveyor');
+  const site = pickedSite;
+  if (!surveyor) { toast('Add your name in Settings first'); showTab('settings'); $('setSurveyor').focus(); return; }
+  if (!site && !typed) { toast(siteList.sites.length ? 'Choose a site from the list' : 'Enter a site ID / name'); $('siteSearch').focus(); return; }
+  if (!site && siteList.sites.length) {
+    if (CONFIG.requireListedSite) { toast('Pick a site from the list'); return; }
+    if (!confirm(`"${typed}" is not in the site list. Save it as a new site?`)) return;
+  }
+  const format = $('siteType').value;
+  if (!format) { toast('Choose a format'); $('siteType').focus(); return; }
+  const dist = site ? siteDist(site) : null;
+  if (dist != null && dist > 250 && !confirm(`You are ${fmtDist(dist)} from the listed position of ${siteLabel(site)}. Save anyway?`)) return;
+  if (site && dist != null) { // closely spaced sites: is another listed site clearly nearer than the one picked?
+    let near = null, nd = Infinity;
+    siteList.sites.forEach(x => { const d = siteDist(x); if (d != null && d < nd) { nd = d; near = x; } });
+    if (near && near !== site && dist - nd > 20 &&
+        !confirm(`Check the site: you are ${Math.round(nd)} m from ${siteLabel(near)} but ${Math.round(dist)} m from ${siteLabel(site)}, the one you picked. Save as ${site.id || site.name}?`)) return;
+  }
+  if (!photos.length && !description) { toast('Add at least one photo or a description'); return; }
+  const pos = sitePos();
+  const pinDist = pin && best ? haversine(best.lat, best.lng, pin.lat, pin.lng) : null;
+  if (!pos && !confirm('No GPS fix and no map pin. Save without a location?')) return;
+  if (!pin && best && best.accuracy > 50 && !confirm(`GPS accuracy is only ±${Math.round(best.accuracy)} m. Save anyway, or tap Cancel and set the position on the map?`)) return;
+  if (pin && !best && !confirm('The pin cannot be checked: the phone has no GPS fix. Save anyway?')) return;
+  if (pinDist != null && pinDist > 500 && !confirm(`The pin is ${fmtDist(pinDist).replace(' away', '')} from where you are standing. Save anyway?`)) return;
+
+  const now = new Date(); const lp = localParts(now);
+  const rec = {
+    id: lp.stamp + '-' + b64url(crypto.getRandomValues(new Uint8Array(3))),
+    createdAt: now.getTime(), date: lp.date, time: lp.time, stamp: lp.stamp,
+    siteId: site ? site.id : '', siteName: site ? (site.name || site.id) : typed, area: site ? site.area : '',
+    inList: site ? 'Yes' : 'No', distToListed: dist == null ? '' : Math.round(dist),
+    siteSlug: slug(site ? [site.id, site.name].filter(Boolean).join(' ') : typed), siteType: format, description, surveyor,
+    lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+    accuracy: !pin && best ? best.accuracy : null, altitude: !pin && best ? best.altitude : null, locAt: pos ? pos.at : null,
+    locMethod: pin ? 'Map pin' : (best ? 'GPS' : 'None'),
+    phoneLat: best ? best.lat : null, phoneLng: best ? best.lng : null, phoneAcc: best ? best.accuracy : null,
+    phoneAlt: best ? best.altitude : null, phoneAt: best ? best.at : null, pinDist: pinDist == null ? '' : Math.round(pinDist),
+    photos: photos.map(p => ({ blob: p.file, type: p.file.type, origName: p.file.name, jpeg: isJpeg(p.file) })),
+    uploaded: [], lastError: ''
+  };
+  try { await qPut(rec); }
+  catch (e) { toast('Could not save on the phone: ' + e.message, 6000); return; }
+
+  photos.forEach(p => URL.revokeObjectURL(p.url)); photos = []; renderThumbs();
+  clearSite(); $('description').value = ''; pin = null; renderLoc();
+  toast('Saved. Uploading…');
+  renderStatus(); processQueue();
+  startLocate();
+};
+
+/* ---------------- upload one survey ---------------- */
+function photoName(rec, i, ext) {
+  const loc = rec.lat != null ? `_${fmtCoord(rec.lat, 'N', 'S')}_${fmtCoord(rec.lng, 'E', 'W')}` : '_noGPS';
+  return `${rec.siteSlug}_${rec.stamp}${loc}_${pad(i + 1)}.${ext}`;
+}
+async function sendRecord(rec) {
+  const dir = `${folderRoot()}/Photos/${rec.date}_${rec.siteSlug}_${rec.id.slice(-4)}`;
+  const names = [];
+  for (let i = 0; i < rec.photos.length; i++) {
+    const p = rec.photos[i];
+    const ext = p.jpeg ? 'jpg' : ((p.origName || '').split('.').pop() || 'img').toLowerCase().replace(/[^a-z0-9]/g, '') || 'img';
+    const name = photoName(rec, i, ext);
+    names.push(name);
+    if (rec.uploaded.includes(name)) continue;
+    let blob = p.blob;
+    if (p.jpeg) { try { blob = await withExif(p.blob, rec); } catch (e) { console.warn('EXIF skipped', e); } }
+    await dbxUpload(`${dir}/${name}`, blob, 'overwrite', false);
+    rec.uploaded.push(name); await qPut(rec);
+  }
+  // sidecar JSON: full metadata travels with the photos even if the Excel row is edited
+  const meta = { surveyId: rec.id, siteId: rec.siteId || '', site: rec.siteName, area: rec.area || '', format: rec.siteType, inSiteList: rec.inList || '', distanceToListedM: rec.distToListed ?? '', surveyor: rec.surveyor,
+    capturedLocal: `${rec.date} ${rec.time}`, capturedUTC: new Date(rec.createdAt).toISOString(),
+    location: rec.lat == null ? null : { method: rec.locMethod || 'GPS', lat: rec.lat, lng: rec.lng, accuracyM: rec.accuracy, altitudeM: rec.altitude, timeUTC: new Date(rec.locAt).toISOString(), map: mapUrl(rec.lat, rec.lng) },
+    phoneGps: rec.locMethod ? (rec.phoneLat == null ? null : { lat: rec.phoneLat, lng: rec.phoneLng, accuracyM: rec.phoneAcc, altitudeM: rec.phoneAlt, fixUTC: new Date(rec.phoneAt).toISOString() }) : undefined,
+    pinDistanceFromPhoneM: rec.locMethod === 'Map pin' ? rec.pinDist : undefined,
+    description: rec.description, photos: names };
+  await dbxUpload(`${dir}/${rec.siteSlug}_${rec.stamp}_survey.json`, new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }), 'overwrite', false);
+
+  const num = (v, dp) => v == null || v === '' ? '' : Number(Number(v).toFixed(dp));
+  const row = {
+    'Survey ID': rec.id, 'Date': rec.date, 'Time': rec.time, 'Surveyor': rec.surveyor,
+    'Site ID': rec.siteId || '', 'Site name': rec.siteName, 'Area': rec.area || '', 'Format': rec.siteType,
+    'In site list': rec.inList || '', 'Distance to listed position (m)': rec.distToListed ?? '',
+    'Latitude': num(rec.lat, 6), 'Longitude': num(rec.lng, 6), 'Location method': rec.locMethod || (rec.lat == null ? 'None' : 'GPS'),
+    'GPS accuracy (m)': num(rec.locMethod ? rec.phoneAcc : rec.accuracy, 0), 'Altitude (m)': num(rec.locMethod ? rec.phoneAlt : rec.altitude, 0),
+    'Phone latitude': num(rec.locMethod ? rec.phoneLat : rec.lat, 6), 'Phone longitude': num(rec.locMethod ? rec.phoneLng : rec.lng, 6),
+    'Pin distance from phone (m)': rec.pinDist ?? '',
+    'Map link': rec.lat == null ? '' : mapUrl(rec.lat, rec.lng), 'Description': rec.description,
+    'Photo count': names.length, 'Photo files': names.join('; '), 'Dropbox folder': dir,
+    'Submitted (UTC)': new Date(rec.createdAt).toISOString().replace('T', ' ').slice(0, 19)
+  };
+  await appendToExcel(row);
+  return dir;
+}
+
+/* ---------------- Excel append with conflict-safe retry ----------------
+   Downloads the log, appends a row, uploads with "update" mode pinned to the
+   revision it read. If a teammate saved in between, Dropbox rejects it and
+   we re-read and try again, so no row is ever overwritten.               */
+async function appendToExcel(row) {
+  if (!window.XLSX) throw new Error('Excel library not loaded. Open the app once while online.');
+  const path = `${folderRoot()}/${getS('excelName') || 'Site_Survey_Log.xlsx'}`;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    let wb = null, rev = null;
+    try {
+      const meta = await rpc('files/get_metadata', { path });
+      rev = meta.rev;
+      wb = XLSX.read(await dbxDownload(path), { type: 'array' });
+    } catch (e) { if (!(e instanceof DbxError && e.notFound)) throw e; }
+    if (!wb) wb = XLSX.utils.book_new();
+    let ws = wb.Sheets['Surveys'];
+    if (!ws) {
+      ws = XLSX.utils.aoa_to_sheet([HEADERS]);
+      ws['!cols'] = HEADERS.map(h => ({ wch: COL_WIDTHS[h] || 14 }));
+      XLSX.utils.book_append_sheet(wb, ws, 'Surveys', true);
+    }
+    const existing = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    // match columns by heading, so older logs keep working and new columns are added at the end
+    const header = (existing[0] || []).map(h => norm(h));
+    let grew = false;
+    HEADERS.forEach(h => { if (!header.includes(h)) { header.push(h); grew = true; } });
+    if (grew) XLSX.utils.sheet_add_aoa(ws, [header], { origin: 'A1' });
+    const idCol = header.indexOf('Survey ID');
+    if (existing.slice(1).some(r => r[idCol] === row['Survey ID'])) return 'already-logged'; // retry after a partial failure
+    XLSX.utils.sheet_add_aoa(ws, [header.map(h => row[h] ?? '')], { origin: XLSX.utils.decode_range(ws['!ref']).e.r + 1 });
+    const r = XLSX.utils.decode_range(ws['!ref']).e.r;
+    const mapCol = header.indexOf('Map link');
+    const mapCell = ws[XLSX.utils.encode_cell({ r, c: mapCol })];
+    if (mapCell && row['Map link']) mapCell.l = { Target: row['Map link'], Tooltip: 'Open in Google Maps' };
+    ws['!autofilter'] = { ref: 'A1:' + XLSX.utils.encode_cell({ r, c: header.length - 1 }) };
+    const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true });
+    const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    try {
+      await dbxUpload(path, blob, rev ? { '.tag': 'update', update: rev } : { '.tag': 'add' }, false);
+      return 'ok';
+    } catch (e) {
+      if (e instanceof DbxError && e.status === 409) { await sleep(400 + Math.random() * 1600 * (attempt + 1)); continue; }
+      throw e;
+    }
+  }
+  throw new Error('Excel log was busy (teammates saving at the same time). Will retry.');
+}
+
+/* ---------------- queue processing ---------------- */
+let processing = false;
+async function processQueue() {
+  if (processing || !navigator.onLine) { renderStatus(); return; }
+  processing = true; renderStatus();
+  try {
+    const items = (await qAll()).sort((a, b) => a.createdAt - b.createdAt);
+    for (const rec of items) {
+      try {
+        const dir = await sendRecord(rec);
+        await sentPut({ id: rec.id, siteName: rec.siteName, date: rec.date, time: rec.time, photos: rec.photos.length, dir, sentAt: Date.now() });
+        await qDel(rec.id);
+        toast(`Uploaded: ${rec.siteName}`);
+      } catch (e) {
+        console.error(e);
+        rec.lastError = e.message || String(e); await qPut(rec);
+        if (e instanceof AuthNeeded) { toast(e.message, 5000); break; }
+        if (e instanceof DbxError && e.status === 409 && /path\/(no_write_permission|insufficient_space)/.test(e.summary)) { toast('Dropbox: ' + e.summary, 6000); break; }
+        if (e instanceof TypeError) break; // network dropped
+      }
+    }
+  } finally { processing = false; renderStatus(); if (!$('tab-queue').classList.contains('hidden')) renderQueue(); }
+}
+$('btnRetry').onclick = processQueue;
+$('btnRefreshList').onclick = () => refreshSiteList(true);
+window.addEventListener('online', () => { renderStatus(); processQueue(); });
+window.addEventListener('offline', renderStatus);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { processQueue(); refreshSiteList(false); } });
+
+async function renderQueue() {
+  const q = (await qAll()).sort((a, b) => a.createdAt - b.createdAt);
+  $('queueList').innerHTML = q.length ? '' : '<div class="hint">Nothing waiting. Every survey has been uploaded.</div>';
+  q.forEach(r => {
+    const d = document.createElement('div'); d.className = 'queue-item';
+    d.innerHTML = `<b></b><div class="hint"></div><div class="err"></div>`;
+    d.querySelector('b').textContent = r.siteName;
+    d.querySelector('.hint').textContent = `${r.date} ${r.time} · ${r.photos.length} photo(s) · ${r.uploaded.length} uploaded`;
+    d.querySelector('.err').textContent = r.lastError || '';
+    $('queueList').appendChild(d);
+  });
+  const s = (await sentAll()).sort((a, b) => b.sentAt - a.sentAt).slice(0, 30);
+  $('sentList').innerHTML = s.length ? '' : '<div class="hint">None yet.</div>';
+  s.forEach(r => {
+    const d = document.createElement('div'); d.className = 'queue-item';
+    d.innerHTML = `<b></b><div class="hint"></div>`;
+    d.querySelector('b').textContent = r.siteName;
+    d.querySelector('.hint').textContent = `${r.date} ${r.time} · ${r.photos} photo(s) · ${r.dir}`;
+    $('sentList').appendChild(d);
+  });
+}
+
+/* ---------------- status pills ---------------- */
+async function renderStatus() {
+  const connected = !!getS('refreshToken');
+  const p = $('pillDbx');
+  p.textContent = connected ? 'Dropbox ✓' : 'Dropbox: not connected';
+  p.className = 'pill ' + (connected ? 'ok' : 'bad');
+  $('dbxLastErr').textContent = getS('lastAuthErr') ? 'Last problem: ' + getS('lastAuthErr') : '';
+  $('dbxAccount').textContent = connected ? `Connected as ${getS('accountName') || ''} ${getS('accountEmail') ? '(' + getS('accountEmail') + ')' : ''}${getS('rootNs') ? ' · team space' : ''}` : 'Not connected.';
+  let n = 0; try { n = (await qAll()).length; } catch {}
+  const q = $('pillQueue');
+  q.textContent = processing ? `Uploading… (${n})` : `Queue: ${n}`;
+  q.className = 'pill ' + (n ? 'warn' : 'ok');
+  const net = $('pillNet');
+  net.textContent = navigator.onLine ? 'Online' : 'Offline (saving on phone)';
+  net.className = 'pill ' + (navigator.onLine ? '' : 'warn');
+}
+
+/* ---------------- settings ---------------- */
+function loadSettings() {
+  $('setSurveyor').value = getS('surveyor');
+  $('setAppKey').value = getS('appKey');
+  $('setFolder').value = getS('folder');
+  $('setExcel').value = getS('excelName');
+  $('setSiteList').value = getS('siteListName');
+  $('redirectUri').textContent = REDIRECT_URI;
+}
+$('btnSaveSettings').onclick = () => {
+  setS('surveyor', $('setSurveyor').value.trim());
+  const key = $('setAppKey').value.trim();
+  if (key !== getS('appKey')) { setS('refreshToken', ''); setS('accessToken', ''); }
+  setS('appKey', key === CONFIG.appKey ? '' : key);
+  setS('folder', $('setFolder').value.trim() === CONFIG.folder ? '' : $('setFolder').value.trim());
+  let x = $('setExcel').value.trim(); if (x && !/\.xlsx$/i.test(x)) x += '.xlsx';
+  setS('excelName', x === CONFIG.excelName ? '' : x);
+  let sl = $('setSiteList').value.trim(); if (sl && !/\.xlsx$/i.test(sl)) sl += '.xlsx';
+  setS('siteListName', sl === CONFIG.siteListName ? '' : sl);
+  refreshSiteList(false);
+  loadSettings(); renderStatus(); toast('Settings saved');
+};
+$('setSurveyor').addEventListener('change', () => setS('surveyor', $('setSurveyor').value.trim()));
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+$('btnConnect').onclick = async () => {
+  setS('surveyor', $('setSurveyor').value.trim());
+  if (isStandalone()) { // home-screen app: a redirect would finish sign-in in Safari, not in the app
+    const u = await buildAuthUrl(false); if (!u) return;
+    $('codeBox').open = true;
+    toast('In Dropbox: tap Allow, copy the code, tap Done, then paste it here.', 8000);
+    window.open(u, '_blank');
+    setTimeout(() => $('authCode').focus(), 600);
+    return;
+  }
+  const u = await buildAuthUrl(true); if (u) location.href = u;
+};
+$('btnCodeStart').onclick = async () => { const u = await buildAuthUrl(false); if (u) window.open(u, '_blank'); };
+$('btnCodeSubmit').onclick = async () => {
+  const code = $('authCode').value.trim(); if (!code) return toast('Paste the code first');
+  try { await exchangeCode(code, false); $('authCode').value = ''; } catch (e) { toast(e.message, 6000); }
+};
+$('btnDisconnect').onclick = async () => {
+  const t = getS('accessToken');
+  if (t) { try { await fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch {} }
+  ['accessToken', 'refreshToken', 'tokenExpiry', 'accountName', 'accountEmail', 'rootNs'].forEach(k => setS(k, ''));
+  renderStatus(); toast('Disconnected');
+};
+
+/* ---------------- start-up ---------------- */
+(async function init() {
+  loadSettings(); loadCachedList(); renderThumbs(); renderStatus();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+
+  // returning from Dropbox sign-in
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('code') || qp.get('error')) {
+    history.replaceState(null, '', REDIRECT_URI);
+    if (qp.get('error')) { toast('Dropbox: ' + (qp.get('error_description') || qp.get('error')), 6000); showTab('settings'); }
+    else {
+      const pk = JSON.parse(localStorage.getItem(K('pkce')) || '{}');
+      if (pk.state && qp.get('state') !== pk.state) { toast('Sign-in check failed. Try Connect again.', 6000); showTab('settings'); }
+      else { try { await exchangeCode(qp.get('code'), true); } catch (e) { toast(e.message, 6000); showTab('settings'); } }
+    }
+  }
+  if (!getS('surveyor') || !getS('refreshToken')) showTab('settings');
+  startLocate();
+  processQueue();
+  refreshSiteList(false);
+})();
+</script>
+</body>
+</html>
