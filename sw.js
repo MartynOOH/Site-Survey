@@ -1,7 +1,7 @@
 // Caches the app and its two libraries so it opens and saves surveys with no signal.
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'mpn-survey-v2';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const VERSION = 'mpn-sitecheck-v6';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './logo-white.png'];
 const LIBS = [
   'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js'
@@ -28,6 +28,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (/dropbox(api)?\.com$/.test(url.hostname)) return; // never cache Dropbox
+  if (/arcgisonline\.com$|tile\.openstreetmap\.org$/.test(url.hostname)) return; // map tiles: don't fill the phone
 
   if (req.mode === 'navigate') { // app page: network first, fall back to cache when offline
     e.respondWith(fetch(req).then(r => {
